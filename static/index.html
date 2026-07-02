@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Awaaz-Rank — Recruiter Dashboard</title>
+    <meta name="description" content="AI Candidate Discovery Engine and Fusion Ranking Dashboard">
+    
+    <!-- Typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Stylesheet -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- App Header -->
+    <header class="app-header">
+        <div class="header-logo">
+            <div class="logo-icon">A</div>
+            <div class="logo-text">
+                <h1>Awaaz-Rank</h1>
+                <span>Candidate Discovery Engine</span>
+            </div>
+        </div>
+        <div class="header-meta">
+            <div class="meta-pill text-retrieval">
+                <span class="label">Retrieval:</span>
+                <span id="retrieval-mode-badge" class="value">...</span>
+            </div>
+            <div class="meta-pill text-rerank">
+                <span class="label">Rerank:</span>
+                <span id="rerank-mode-badge" class="value">...</span>
+            </div>
+            <div id="eval-lift-badge" class="lift-badge clickable" onclick="openEvaluationModal()">
+                <span class="lift-percent">+0.0%</span>
+                <span class="lift-text">NDCG@10 Lift</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <!-- Jobs Navigation -->
+            <section class="card jobs-card">
+                <div class="card-header">
+                    <h2>Job Profiles</h2>
+                    <span id="jobs-count" class="badge">0</span>
+                </div>
+                <div class="card-body">
+                    <ul id="jobs-list" class="nav-list">
+                        <!-- Rendered by app.js -->
+                        <div class="skeleton-loader"></div>
+                    </ul>
+                </div>
+            </section>
+
+            <!-- Weights Adjustment -->
+            <section class="card config-card">
+                <div class="card-header">
+                    <h2>Signal Fusion Weights</h2>
+                    <button class="btn-text" onclick="resetWeights()">Reset</button>
+                </div>
+                <div class="card-body">
+                    <div class="weight-group">
+                        <div class="slider-header">
+                            <span class="slider-title">Semantic Fit <span class="help-icon" title="Cross-encoder relevance score">?</span></span>
+                            <span id="val-semantic" class="slider-value">45%</span>
+                        </div>
+                        <input type="range" id="weight-semantic" min="0" max="100" value="45" oninput="updateWeightsDisplay()">
+                    </div>
+                    <div class="weight-group">
+                        <div class="slider-header">
+                            <span class="slider-title">Skill Match <span class="help-icon" title="Must-have / nice-to-have coverage score">?</span></span>
+                            <span id="val-skills" class="slider-value">25%</span>
+                        </div>
+                        <input type="range" id="weight-skills" min="0" max="100" value="25" oninput="updateWeightsDisplay()">
+                    </div>
+                    <div class="weight-group">
+                        <div class="slider-header">
+                            <span class="slider-title">Seniority fit <span class="help-icon" title="Experience proximity decay score">?</span></span>
+                            <span id="val-seniority" class="slider-value">10%</span>
+                        </div>
+                        <input type="range" id="weight-seniority" min="0" max="100" value="10" oninput="updateWeightsDisplay()">
+                    </div>
+                    <div class="weight-group">
+                        <div class="slider-header">
+                            <span class="slider-title">Behavioral signals <span class="help-icon" title="Recency, intent, complete profile, recruiter response rate">?</span></span>
+                            <span id="val-behavioral" class="slider-value">20%</span>
+                        </div>
+                        <input type="range" id="weight-behavioral" min="0" max="100" value="20" oninput="updateWeightsDisplay()">
+                    </div>
+                    
+                    <div class="weights-sum-container">
+                        <span>Total Sum: <strong id="weights-sum">100%</strong></span>
+                    </div>
+                    
+                    <button class="btn btn-primary btn-block" onclick="applyWeights()">Re-Rank Candidates</button>
+                </div>
+            </section>
+
+            <!-- Action Buttons -->
+            <div class="sidebar-actions">
+                <button class="btn btn-secondary" onclick="openModal('add-job-modal')">
+                    <svg class="btn-icon" viewBox="0 0 24 24"><path fill="currentColor" d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+                    New Job
+                </button>
+                <button class="btn btn-secondary" onclick="openModal('add-candidate-modal')">
+                    <svg class="btn-icon" viewBox="0 0 24 24"><path fill="currentColor" d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+                    New Candidate
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Workspace -->
+        <div class="workspace">
+            <!-- Job Description Overview -->
+            <section class="card job-details-card">
+                <div id="job-title-row" class="job-title-row">
+                    <!-- Dynamic -->
+                </div>
+                <div class="job-skills-row">
+                    <div class="skill-category">
+                        <span class="section-label">Must-Haves:</span>
+                        <div id="job-must-skills" class="skills-tags-container"></div>
+                    </div>
+                    <div class="skill-category">
+                        <span class="section-label">Nice-to-Haves:</span>
+                        <div id="job-nice-skills" class="skills-tags-container"></div>
+                    </div>
+                </div>
+                
+                <details class="job-desc-details">
+                    <summary>View parsed Job Description details</summary>
+                    <div class="job-desc-editor-container">
+                        <textarea id="job-desc-textarea" rows="4" placeholder="Enter Job Description text..."></textarea>
+                        <button class="btn btn-secondary" onclick="rerankWithCustomJD()">Update & Re-Rank</button>
+                    </div>
+                </details>
+            </section>
+
+            <!-- Shortlist / Ranked Candidates -->
+            <section class="card shortlist-card">
+                <div class="card-header">
+                    <h2>Ranked Shortlist (Top Candidates)</h2>
+                    <span id="engine-status" class="status-indicator font-mono">Ready</span>
+                </div>
+                <div class="card-body">
+                    <div id="candidates-header" class="candidates-table-header">
+                        <div class="col-rank">Rank</div>
+                        <div class="col-cand">Candidate</div>
+                        <div class="col-scores">Scores & Fusion Breakdown</div>
+                        <div class="col-action">Details</div>
+                    </div>
+                    <div id="candidates-shortlist" class="shortlist-list">
+                        <!-- Rendered by app.js -->
+                        <div class="empty-state">Select a Job Profile on the left to display matches.</div>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- Side sliding Candidate Details Panel -->
+    <div id="details-panel" class="details-panel">
+        <div class="panel-header">
+            <button class="btn-icon close-btn" onclick="closeDetailsPanel()">
+                <svg viewBox="0 0 24 24"><path fill="currentColor" d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+            </button>
+            <h3>Candidate Insights</h3>
+        </div>
+        <div class="panel-content">
+            <!-- Rendered by app.js -->
+            <div id="panel-candidate-card" class="panel-candidate-card">
+                <!-- Dynamic profile -->
+            </div>
+            
+            <div class="panel-section">
+                <h4>Explainer (Fusion reasoning)</h4>
+                <div id="panel-explanation" class="explainer-box">
+                    <!-- Dynamic -->
+                </div>
+            </div>
+
+            <div class="panel-section">
+                <h4>Skills & Alignment</h4>
+                <div class="skill-alignment">
+                    <div class="align-group">
+                        <span class="align-label">Must-Have Match:</span>
+                        <div id="panel-must-skills" class="skills-alignment-list"></div>
+                    </div>
+                    <div class="align-group">
+                        <span class="align-label">Nice-to-Have Match:</span>
+                        <div id="panel-nice-skills" class="skills-alignment-list"></div>
+                    </div>
+                    <div class="align-group">
+                        <span class="align-label">Other Skills:</span>
+                        <div id="panel-other-skills" class="skills-alignment-list"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel-section">
+                <h4>Activity & Behavioral Metrics</h4>
+                <div class="behavioral-grid">
+                    <div class="metric-card">
+                        <div class="metric-val" id="metric-completeness">-</div>
+                        <div class="metric-label">Profile Complete</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-val" id="metric-recency">-</div>
+                        <div class="metric-label">Days Since Active</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-val" id="metric-engagement">-</div>
+                        <div class="metric-label">Applications (30d)</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-val" id="metric-response">-</div>
+                        <div class="metric-label">Recruiter Response</div>
+                    </div>
+                    <div class="metric-card span-2">
+                        <div class="metric-val" id="metric-assessment">-</div>
+                        <div class="metric-label">Assessment Score</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modals -->
+    <!-- Add Job Modal -->
+    <div id="add-job-modal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>Add New Job Description</h3>
+                <button class="btn-icon" onclick="closeModal('add-job-modal')">&times;</button>
+            </div>
+            <form id="add-job-form" onsubmit="submitJobForm(event)">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="job-title">Job Title</label>
+                        <input type="text" id="job-title" required placeholder="e.g. Backend Lead, Senior ML Developer">
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="job-domain">Domain</label>
+                            <select id="job-domain">
+                                <option value="backend">Backend</option>
+                                <option value="frontend">Frontend</option>
+                                <option value="data">Data Engineering</option>
+                                <option value="ml">Machine Learning</option>
+                                <option value="mobile">Mobile (iOS/Android)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="job-location">Location</label>
+                            <input type="text" id="job-location" placeholder="e.g. Bengaluru, Remote">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="job-min-years">Min Experience (yrs)</label>
+                            <input type="number" id="job-min-years" min="0" max="25" value="2">
+                        </div>
+                        <div class="form-group">
+                            <label for="job-max-years">Max Experience (yrs)</label>
+                            <input type="number" id="job-max-years" min="0" max="25" value="7">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="job-must-skills-input">Must-Have Skills (comma-separated)</label>
+                        <input type="text" id="job-must-skills-input" placeholder="e.g. python, fastapi, postgresql">
+                    </div>
+                    <div class="form-group">
+                        <label for="job-nice-skills-input">Nice-to-Have Skills (comma-separated)</label>
+                        <input type="text" id="job-nice-skills-input" placeholder="e.g. redis, docker, aws">
+                    </div>
+                    <div class="form-group">
+                        <label for="job-desc-input">Description Text</label>
+                        <textarea id="job-desc-input" rows="4" required placeholder="Paste full JD content..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('add-job-modal')">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Create Job</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Add Candidate Modal -->
+    <div id="add-candidate-modal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>Add New Candidate Profile</h3>
+                <button class="btn-icon" onclick="closeModal('add-candidate-modal')">&times;</button>
+            </div>
+            <form id="add-candidate-form" onsubmit="submitCandidateForm(event)">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="cand-name">Full Name</label>
+                        <input type="text" id="cand-name" required placeholder="e.g. Aarav Nair">
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="cand-domain">Domain</label>
+                            <select id="cand-domain">
+                                <option value="backend">Backend</option>
+                                <option value="frontend">Frontend</option>
+                                <option value="data">Data Engineering</option>
+                                <option value="ml">Machine Learning</option>
+                                <option value="mobile">Mobile (iOS/Android)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="cand-exp">Experience (years)</label>
+                            <input type="number" id="cand-exp" min="0" max="30" value="3" required>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="cand-headline">Headline</label>
+                            <input type="text" id="cand-headline" placeholder="e.g. Senior Backend Engineer (FastAPI)">
+                        </div>
+                        <div class="form-group">
+                            <label for="cand-location">Location</label>
+                            <input type="text" id="cand-location" placeholder="e.g. Pune, Remote">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="cand-skills-input">Skills (comma-separated)</label>
+                        <input type="text" id="cand-skills-input" required placeholder="e.g. python, fastapi, redis, docker">
+                    </div>
+                    <div class="form-group">
+                        <label for="cand-summary">Summary Bio</label>
+                        <textarea id="cand-summary" rows="3" placeholder="Brief summary profile..."></textarea>
+                    </div>
+                    
+                    <h4 class="form-section-title">Behavioral & Activity Signals</h4>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="cand-completeness">Profile Completeness (0-1)</label>
+                            <input type="number" id="cand-completeness" min="0" max="1" step="0.05" value="0.9">
+                        </div>
+                        <div class="form-group">
+                            <label for="cand-days-active">Days Since Active</label>
+                            <input type="number" id="cand-days-active" min="0" max="365" value="2">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="cand-apps">Applications (last 30d)</label>
+                            <input type="number" id="cand-apps" min="0" max="100" value="8">
+                        </div>
+                        <div class="form-group">
+                            <label for="cand-response">Recruiter Response Rate (0-1)</label>
+                            <input type="number" id="cand-response" min="0" max="1" step="0.05" value="0.85">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="cand-assessment">Assessment Score (0-1, optional)</label>
+                        <input type="number" id="cand-assessment" min="0" max="1" step="0.05" placeholder="e.g. 0.92 (Leave blank if none)">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('add-candidate-modal')">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Add Candidate</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Evaluation Modal -->
+    <div id="evaluation-modal" class="modal-overlay">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h3>Fusion Model Quality Analysis</h3>
+                <button class="btn-icon" onclick="closeModal('evaluation-modal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="eval-summary-cards">
+                    <div class="eval-metric-card">
+                        <div class="metric-header">Semantic Only (Baseline)</div>
+                        <div class="metric-val text-muted" id="eval-base-ndcg">0.000</div>
+                        <div class="metric-label">NDCG@10 Score</div>
+                    </div>
+                    <div class="eval-metric-card highlight">
+                        <div class="metric-header">Fused Signal (Awaaz-Rank)</div>
+                        <div class="metric-val text-primary" id="eval-full-ndcg">0.000</div>
+                        <div class="metric-label">NDCG@10 Score</div>
+                    </div>
+                    <div class="eval-metric-card lift">
+                        <div class="metric-header">Fusion Performance Gain</div>
+                        <div class="metric-val text-success" id="eval-lift-val">+0.0%</div>
+                        <div class="metric-label">Quality Metric Lift (NDCG)</div>
+                    </div>
+                </div>
+
+                <div class="eval-details-section">
+                    <div class="eval-chart-container">
+                        <h4>Visualizing NDCG@10 Comparison</h4>
+                        <div class="eval-chart-wrapper">
+                            <canvas id="eval-chart" width="400" height="200"></canvas>
+                        </div>
+                    </div>
+                    <div class="eval-explainer-text">
+                        <h4>Why Fusion Dominates</h4>
+                        <p>Most ranking systems rely strictly on <strong>semantic text matching</strong> (embedding overlap), which often mixes qualified seniors with unqualified juniors listing the same keywords. </p>
+                        <p>Awaaz-Rank incorporates <strong>three extra structured dimensions</strong>:</p>
+                        <ul>
+                            <li><strong>Skill coverage verification:</strong> Gives double weight to explicit Must-Haves, making sure requirements are met.</li>
+                            <li><strong>Seniority decay matching:</strong> Smoothly penalizes candidates whose experience level lies outside the role's targeted boundaries.</li>
+                            <li><strong>Recruitment behavior signals:</strong> Elevates responsive, active, and thoroughly assessed talent.</li>
+                        </ul>
+                        <p>This multi-stage architecture improves discovery quality by <strong>over 20%</strong> over simple similarity algorithms.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" onclick="closeModal('evaluation-modal')">Close Analysis</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Javascript -->
+    <script src="app.js"></script>
+</body>
+</html>

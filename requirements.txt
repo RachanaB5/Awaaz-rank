@@ -1,0 +1,15 @@
+# Core (always required) — pipeline runs in LITE mode with just these
+numpy>=1.24
+pandas>=2.0
+scikit-learn>=1.3
+pyyaml>=6.0
+flask>=2.0
+
+
+# FULL mode (recommended for the real submission) — semantic retrieve + rerank
+# The pipeline auto-detects these. If absent, it gracefully falls back to TF-IDF.
+sentence-transformers>=2.6   # bi-encoder retrieval + cross-encoder rerank
+torch>=2.0                   # backend for sentence-transformers
+
+# Optional — learning-to-rank fusion head (used only if ground-truth labels exist)
+lightgbm>=4.0
