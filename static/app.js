@@ -77,8 +77,8 @@ async function fetchData() {
         elements.retrievalMode.textContent = data.retrieval_mode;
         elements.rerankMode.textContent = data.rerank_mode;
         
-        if (state.evaluate && state.evaluate.ndcg_lift_%) {
-            elements.evalLiftBadge.querySelector('.lift-percent').textContent = `+${state.evaluate.ndcg_lift_%}%`;
+        if (state.evaluate && state.evaluate['ndcg_lift_%']) {
+            elements.evalLiftBadge.querySelector('.lift-percent').textContent = `+${state.evaluate['ndcg_lift_%']}%`;
             elements.evalLiftBadge.style.display = 'flex';
         } else if (state.evaluate && state.evaluate.ndcg_lift_percentage !== undefined) {
             elements.evalLiftBadge.querySelector('.lift-percent').textContent = `+${state.evaluate.ndcg_lift_percentage}%`;

@@ -8,7 +8,7 @@ fusion:
   weights:
     behavioral: 0.2
     semantic: 0.4
-    'seniority: ': 0.1
+    seniority: 0.1
     skills: 0.3
 models:
   bi_encoder: BAAI/bge-small-en-v1.5
